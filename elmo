@@ -1,0 +1,1871 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>エルちゃんの健康管理</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts: Zen Maru Gothic & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Zen+Maru+Gothic:wght@400;500;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Zen Maru Gothic"', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        cream: {
+                            50: '#FDFBF7',
+                            100: '#F8F3EA',
+                            200: '#EFE6D5',
+                        },
+                        warm: {
+                            brown: '#5C4B3E',
+                            muted: '#8C7A6B',
+                            orange: '#F2994A',
+                            orangeLight: '#FEF3E7',
+                            green: '#52B788',
+                            greenLight: '#E8F7F0',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #FDFBF7;
+            color: #5C4B3E;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* カスタムスクロールバー */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F8F3EA;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #D6C7B2;
+            border-radius: 9999px;
+        }
+        /* 数値入力のスピナーを非表示にしてスマホで見やすく */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+        /* 録音中マイクボタンのパルスアニメーション */
+        @keyframes voiceRingPulse {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
+            70% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+        .voice-recording-active {
+            animation: voiceRingPulse 1.4s infinite;
+        }
+        /* 同期アイコン回転アニメーション */
+        @keyframes spinSlow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .sync-spinning {
+            animation: spinSlow 1s linear infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col pb-24">
+
+    <!-- ヘッダー -->
+    <header class="sticky top-0 z-30 bg-cream-50/90 backdrop-blur-md border-b border-cream-200 px-4 py-3">
+        <div class="max-w-2xl mx-auto flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-10 h-10 rounded-full bg-amber-100 border-2 border-amber-300 flex items-center justify-center text-xl shadow-sm shrink-0">
+                    🐾
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-base sm:text-lg font-bold tracking-wide text-warm-brown leading-tight truncate">エルちゃんの健康管理</h1>
+                    <div class="flex items-center gap-1.5 mt-0.5">
+                        <span id="syncStatusDot" class="inline-block w-2 h-2 rounded-full bg-emerald-400"></span>
+                        <p id="syncStatusText" class="text-[11px] text-warm-muted truncate">クラウド同期準備中...</p>
+                    </div>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button id="manualSyncBtn" class="p-2.5 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200/70 transition-colors active:scale-95" aria-label="最新データを取得" title="スプレッドシートと同期">
+                    <svg id="manualSyncIcon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                </button>
+                <button id="openSettingsBtn" class="p-2.5 rounded-full bg-cream-100 hover:bg-cream-200 text-warm-brown transition-colors active:scale-95" aria-label="設定とデータ管理">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-1 w-full max-w-2xl mx-auto px-4 pt-4 space-y-5">
+
+        <!-- ==================== 記録タブ ==================== -->
+        <section id="view-record" class="space-y-5">
+            
+            <!-- 日付選択バー -->
+            <div class="bg-white rounded-3xl p-3.5 shadow-sm border border-cream-200 flex items-center justify-between gap-2">
+                <button id="prevDayBtn" class="p-2.5 rounded-2xl bg-cream-100 hover:bg-cream-200 text-warm-brown font-bold transition active:scale-95" aria-label="前日">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                    </svg>
+                </button>
+                
+                <div class="flex-1 flex items-center justify-center gap-2">
+                    <input type="date" id="datePicker" class="bg-cream-50 border border-cream-200 rounded-2xl px-3 py-2 text-center font-bold text-warm-brown text-base focus:outline-none focus:ring-2 focus:ring-amber-300">
+                    <button id="todayBtn" class="px-3 py-2 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-800 text-xs font-bold transition active:scale-95 whitespace-nowrap">
+                        今日
+                    </button>
+                </div>
+
+                <button id="nextDayBtn" class="p-2.5 rounded-2xl bg-cream-100 hover:bg-cream-200 text-warm-brown font-bold transition active:scale-95" aria-label="翌日">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- 1日のごはん総量サマリー -->
+            <div class="bg-gradient-to-br from-amber-50 to-orange-50 rounded-3xl p-5 shadow-sm border border-amber-200/70">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-sm font-bold text-amber-900 flex items-center gap-1.5">
+                        <span class="text-lg">🍽️</span> この日のごはん総量
+                    </span>
+                    <span id="summaryDateLabel" class="text-xs font-medium text-amber-700 bg-white/70 px-2.5 py-1 rounded-full"></span>
+                </div>
+                
+                <div class="flex items-baseline gap-1.5 mb-4">
+                    <span id="dailyTotalFood" class="text-4xl font-bold text-amber-600 tracking-tight">0</span>
+                    <span class="text-base font-bold text-amber-800">g</span>
+                </div>
+
+                <!-- 食材別内訳グリッド -->
+                <div class="grid grid-cols-5 gap-1.5 text-center">
+                    <div class="bg-white/80 rounded-2xl p-2 border border-emerald-100">
+                        <div class="text-[11px] font-bold text-emerald-700 mb-0.5">🥬 野菜</div>
+                        <div class="text-sm font-bold text-warm-brown"><span id="sum-veg">0</span><span class="text-[10px] font-normal">g</span></div>
+                    </div>
+                    <div class="bg-white/80 rounded-2xl p-2 border border-orange-100">
+                        <div class="text-[11px] font-bold text-orange-700 mb-0.5">🥫 缶詰</div>
+                        <div class="text-sm font-bold text-warm-brown"><span id="sum-can">0</span><span class="text-[10px] font-normal">g</span></div>
+                    </div>
+                    <div class="bg-white/80 rounded-2xl p-2 border border-amber-100">
+                        <div class="text-[11px] font-bold text-amber-700 mb-0.5">🍠 芋</div>
+                        <div class="text-sm font-bold text-warm-brown"><span id="sum-potato">0</span><span class="text-[10px] font-normal">g</span></div>
+                    </div>
+                    <div class="bg-white/80 rounded-2xl p-2 border border-sky-100">
+                        <div class="text-[11px] font-bold text-sky-700 mb-0.5">🐟 魚</div>
+                        <div class="text-sm font-bold text-warm-brown"><span id="sum-fish">0</span><span class="text-[10px] font-normal">g</span></div>
+                    </div>
+                    <div class="bg-white/80 rounded-2xl p-2 border border-purple-100">
+                        <div class="text-[11px] font-bold text-purple-700 mb-0.5">🥣 その他</div>
+                        <div class="text-sm font-bold text-warm-brown"><span id="sum-other">0</span><span class="text-[10px] font-normal">g</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 記録入力カード -->
+            <div class="bg-white rounded-3xl shadow-sm border border-cream-200 overflow-hidden">
+                <!-- カテゴリ切り替えタブ -->
+                <div class="grid grid-cols-4 bg-cream-100 p-1.5 gap-1">
+                    <button type="button" data-form-tab="food" class="form-tab-btn py-2.5 rounded-2xl text-xs sm:text-sm font-bold flex flex-col sm:flex-row items-center justify-center gap-1 transition bg-white text-amber-700 shadow-sm">
+                        <span class="text-base">🍽️</span><span>ごはん</span>
+                    </button>
+                    <button type="button" data-form-tab="poop" class="form-tab-btn py-2.5 rounded-2xl text-xs sm:text-sm font-bold flex flex-col sm:flex-row items-center justify-center gap-1 transition text-warm-muted hover:text-warm-brown">
+                        <span class="text-base">💩</span><span>うんち</span>
+                    </button>
+                    <button type="button" data-form-tab="walk" class="form-tab-btn py-2.5 rounded-2xl text-xs sm:text-sm font-bold flex flex-col sm:flex-row items-center justify-center gap-1 transition text-warm-muted hover:text-warm-brown">
+                        <span class="text-base">🐾</span><span>散歩</span>
+                    </button>
+                    <button type="button" data-form-tab="snack" class="form-tab-btn py-2.5 rounded-2xl text-xs sm:text-sm font-bold flex flex-col sm:flex-row items-center justify-center gap-1 transition text-warm-muted hover:text-warm-brown">
+                        <span class="text-base">🦴</span><span>おやつ</span>
+                    </button>
+                </div>
+
+                <div class="p-5">
+                    <!-- 1. ごはん入力フォーム -->
+                    <form id="form-food" class="record-form space-y-4">
+                        <div class="flex items-center justify-between gap-3">
+                            <label class="text-sm font-bold text-warm-brown">時間</label>
+                            <input type="time" id="food-time" required class="bg-cream-50 border border-cream-200 rounded-2xl px-4 py-2 font-bold text-warm-brown focus:outline-none focus:ring-2 focus:ring-amber-300">
+                        </div>
+
+                        <!-- ごはん音声入力エリア -->
+                        <div class="space-y-2">
+                            <button type="button" id="voice-btn-food" data-voice-target="food" class="voice-btn w-full py-3 px-4 rounded-2xl bg-amber-50 hover:bg-amber-100 border-2 border-amber-200 text-amber-900 font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98]">
+                                <span class="text-lg">🎤</span>
+                                <span class="voice-btn-label">音声で入力（例：「野菜30グラム 缶詰50グラム」）</span>
+                            </button>
+                            <div id="voice-status-food" class="hidden rounded-2xl p-3 text-xs leading-relaxed border"></div>
+                        </div>
+
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                            <div class="bg-emerald-50/60 p-3 rounded-2xl border border-emerald-100">
+                                <label class="block text-xs font-bold text-emerald-800 mb-1">🥬 野菜 (g)</label>
+                                <input type="number" id="food-veg" min="0" step="1" placeholder="0" class="food-input w-full bg-white border border-emerald-200 rounded-xl px-3 py-2 text-right font-bold text-warm-brown focus:outline-none focus:ring-2 focus:ring-emerald-300">
+                            </div>
+                            <div class="bg-orange-50/60 p-3 rounded-2xl border border-orange-100">
+                                <label class="block text-xs font-bold text-orange-800 mb-1">🥫 缶詰 (g)</label>
+                                <input type="number" id="food-can" min="0" step="1" placeholder="0" class="food-input w-full bg-white border border-orange-200 rounded-xl px-3 py-2 text-right font-bold text-warm-brown focus:outline-none focus:ring-2 focus:ring-orange-300">
+                            </div>
+                            <div class="bg-amber-50/60 p-3 rounded-2xl border border-amber-100">
+                                <label class="block text-xs font-bold text-amber-800 mb-1">🍠 芋 (g)</label>
+                                <input type="number" id="food-potato" min="0" step="1" placeholder="0" class="food-input w-full bg-white border border-amber-200 rounded-xl px-3 py-2 text-right font-bold text-warm-brown focus:outline-none focus:ring-2 focus:ring-amber-300">
+                            </div>
+                            <div class="bg-sky-50/60 p-3 rounded-2xl border border-sky-100">
+                                <label class="block text-xs font-bold text-sky-800 mb-1">🐟 魚 (g)</label>
+                                <input type="number" id="food-fish" min="0" step="1" placeholder="0" class="food-input w-full bg-white border border-sky-200 rounded-xl px-3 py-2 text-right font-bold text-warm-brown focus:outline-none focus:ring-2 focus:ring-sky-300">
+                            </div>
+                            <div class="bg-purple-50/60 p-3 rounded-2xl border border-purple-100 col-span-2 sm:col-span-2">
+                                <label class="block text-xs font-bold text-purple-800 mb-1">🥣 その他 (g)</label>
+                                <input type="number" id="food-other" min="0" step="1" placeholder="0" class="food-input w-full bg-white border border-purple-200 rounded-xl px-3 py-2 text-right font-bold text-warm-brown focus:outline-none focus:ring-2 focus:ring-purple-300">
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between bg-cream-100 rounded-2xl px-4 py-3">
+                            <span class="text-sm font-bold text-warm-brown">この回の合計</span>
+                            <span class="text-xl font-bold text-amber-600"><span id="food-form-total">0</span> <span class="text-sm">g</span></span>
+                        </div>
+
+                        <button type="submit" class="w-full py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-bold text-base shadow-sm transition active:scale-[0.98]">
+                            ごはんを記録する
+                        </button>
+                    </form>
+
+                    <!-- 2. うんち入力フォーム -->
+                    <form id="form-poop" class="record-form hidden space-y-4">
+                        <div class="flex items-center justify-between gap-3">
+                            <label class="text-sm font-bold text-warm-brown">時間</label>
+                            <input type="time" id="poop-time" required class="bg-cream-50 border border-cream-200 rounded-2xl px-4 py-2 font-bold text-warm-brown focus:outline-none focus:ring-2 focus:ring-amber-300">
+                        </div>
+
+                        <!-- うんち音声入力エリア -->
+                        <div class="space-y-2">
+                            <button type="button" id="voice-btn-poop" data-voice-target="poop" class="voice-btn w-full py-3 px-4 rounded-2xl bg-amber-50 hover:bg-amber-100 border-2 border-amber-200 text-amber-900 font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98]">
+                                <span class="text-lg">🎤</span>
+                                <span class="voice-btn-label">音声で入力（例：「大きくて良いうんち」）</span>
+                            </button>
+                            <div id="voice-status-poop" class="hidden rounded-2xl p-3 text-xs leading-relaxed border"></div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label class="block text-sm font-bold text-warm-brown">量</label>
+                            <div class="grid grid-cols-2 gap-3">
+                                <button type="button" data-poop-size="大" class="poop-size-btn py-3 rounded-2xl border-2 border-amber-400 bg-amber-50 text-amber-900 font-bold transition">
+                                    大（たっぷり）
+                                </button>
+                                <button type="button" data-poop-size="小" class="poop-size-btn py-3 rounded-2xl border-2 border-cream-200 bg-white text-warm-muted font-bold transition">
+                                    小（すこし）
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label class="block text-sm font-bold text-warm-brown">状態</label>
+                            <div class="grid grid-cols-2 gap-3">
+                                <button type="button" data-poop-cond="良" class="poop-cond-btn py-3 rounded-2xl border-2 border-emerald-400 bg-emerald-50 text-emerald-900 font-bold transition">
+                                    ✨ 良（ちょうど良い）
+                                </button>
+                                <button type="button" data-poop-cond="軟" class="poop-cond-btn py-3 rounded-2xl border-2 border-cream-200 bg-white text-warm-muted font-bold transition">
+                                    💧 軟（やわらかめ）
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label class="block text-sm font-bold text-warm-brown">メモ（任意）</label>
+                            <textarea id="poop-memo" rows="2" placeholder="例：色もきれい、少し柔らかめだった等" class="w-full bg-cream-50 border border-cream-200 rounded-2xl p-3 text-sm text-warm-brown focus:outline-none focus:ring-2 focus:ring-amber-300"></textarea>
+                        </div>
+
+                        <button type="submit" class="w-full py-3.5 rounded-2xl bg-amber-700 hover:bg-amber-800 text-white font-bold text-base shadow-sm transition active:scale-[0.98]">
+                            うんちを記録する
+                        </button>
+                    </form>
+
+                    <!-- 3. 散歩入力フォーム -->
+                    <form id="form-walk" class="record-form hidden space-y-4">
+                        <div class="flex items-center justify-between gap-3">
+                            <label class="text-sm font-bold text-warm-brown">時間</label>
+                            <input type="time" id="walk-time" required class="bg-cream-50 border border-cream-200 rounded-2xl px-4 py-2 font-bold text-warm-brown focus:outline-none focus:ring-2 focus:ring-emerald-300">
+                        </div>
+
+                        <!-- 散歩音声入力エリア -->
+                        <div class="space-y-2">
+                            <button type="button" id="voice-btn-walk" data-voice-target="walk" class="voice-btn w-full py-3 px-4 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border-2 border-emerald-200 text-emerald-900 font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98]">
+                                <span class="text-lg">🎤</span>
+                                <span class="voice-btn-label">音声でメモを入力</span>
+                            </button>
+                            <div id="voice-status-walk" class="hidden rounded-2xl p-3 text-xs leading-relaxed border"></div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label class="block text-sm font-bold text-warm-brown">メモ（時間・コース・様子など）</label>
+                            <textarea id="walk-memo" rows="3" placeholder="例：公園を30分お散歩。元気よく歩いて他のワンちゃんとも挨拶できた！" class="w-full bg-cream-50 border border-cream-200 rounded-2xl p-3.5 text-warm-brown focus:outline-none focus:ring-2 focus:ring-emerald-300"></textarea>
+                        </div>
+
+                        <button type="submit" class="w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-base shadow-sm transition active:scale-[0.98]">
+                            散歩を記録する
+                        </button>
+                    </form>
+
+                    <!-- 4. おやつ入力フォーム -->
+                    <form id="form-snack" class="record-form hidden space-y-4">
+                        <div class="flex items-center justify-between gap-3">
+                            <label class="text-sm font-bold text-warm-brown">時間</label>
+                            <input type="time" id="snack-time" required class="bg-cream-50 border border-cream-200 rounded-2xl px-4 py-2 font-bold text-warm-brown focus:outline-none focus:ring-2 focus:ring-pink-300">
+                        </div>
+
+                        <!-- おやつ音声入力エリア -->
+                        <div class="space-y-2">
+                            <button type="button" id="voice-btn-snack" data-voice-target="snack" class="voice-btn w-full py-3 px-4 rounded-2xl bg-pink-50 hover:bg-pink-100 border-2 border-pink-200 text-pink-900 font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98]">
+                                <span class="text-lg">🎤</span>
+                                <span class="voice-btn-label">音声でメモを入力</span>
+                            </button>
+                            <div id="voice-status-snack" class="hidden rounded-2xl p-3 text-xs leading-relaxed border"></div>
+                        </div>
+
+                        <div class="space-y-2">
+                            <label class="block text-sm font-bold text-warm-brown">メモ（おやつの種類・量など）</label>
+                            <textarea id="snack-memo" rows="3" placeholder="例：ささみジャーキー 1本、歯磨きガム" class="w-full bg-cream-50 border border-cream-200 rounded-2xl p-3.5 text-warm-brown focus:outline-none focus:ring-2 focus:ring-pink-300"></textarea>
+                        </div>
+
+                        <button type="submit" class="w-full py-3.5 rounded-2xl bg-pink-500 hover:bg-pink-600 text-white font-bold text-base shadow-sm transition active:scale-[0.98]">
+                            おやつを記録する
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- 1日のタイムライン -->
+            <div class="space-y-3">
+                <div class="flex items-center justify-between px-1">
+                    <h2 class="text-base font-bold text-warm-brown flex items-center gap-1.5">
+                        <span>📝</span> この日のタイムライン
+                    </h2>
+                    <span id="timelineCount" class="text-xs font-bold text-warm-muted bg-cream-200 px-2.5 py-0.5 rounded-full">0件</span>
+                </div>
+
+                <div id="timelineList" class="space-y-3">
+                    <!-- JSでカードを生成 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== グラフタブ ==================== -->
+        <section id="view-graph" class="hidden space-y-5">
+            
+            <!-- 週別 / 月別 切り替え -->
+            <div class="bg-cream-100 p-1.5 rounded-3xl grid grid-cols-2 gap-1.5">
+                <button id="graphModeWeek" class="py-2.5 rounded-2xl font-bold text-sm bg-white text-amber-700 shadow-sm transition">
+                    週別（7日間）
+                </button>
+                <button id="graphModeMonth" class="py-2.5 rounded-2xl font-bold text-sm text-warm-muted hover:text-warm-brown transition">
+                    月別（1ヶ月間）
+                </button>
+            </div>
+
+            <!-- 期間ナビゲーション -->
+            <div class="bg-white rounded-3xl p-3.5 shadow-sm border border-cream-200 flex items-center justify-between">
+                <button id="prevPeriodBtn" class="px-3.5 py-2 rounded-2xl bg-cream-100 hover:bg-cream-200 text-warm-brown text-sm font-bold transition active:scale-95">
+                    ◀ 前へ
+                </button>
+                <div id="periodLabel" class="font-bold text-warm-brown text-sm sm:text-base text-center">
+                    <!-- JSで期間を表示 -->
+                </div>
+                <button id="nextPeriodBtn" class="px-3.5 py-2 rounded-2xl bg-cream-100 hover:bg-cream-200 text-warm-brown text-sm font-bold transition active:scale-95">
+                    次へ ▶
+                </button>
+            </div>
+
+            <!-- 期間統計カード -->
+            <div class="grid grid-cols-2 gap-3">
+                <div class="bg-white rounded-3xl p-4 shadow-sm border border-cream-200">
+                    <div class="text-xs font-bold text-warm-muted mb-1">1日平均（記録あり）</div>
+                    <div class="flex items-baseline gap-1">
+                        <span id="statAvg" class="text-2xl sm:text-3xl font-bold text-amber-600">0</span>
+                        <span class="text-sm font-bold text-warm-brown">g</span>
+                    </div>
+                </div>
+                <div class="bg-white rounded-3xl p-4 shadow-sm border border-cream-200">
+                    <div class="text-xs font-bold text-warm-muted mb-1">期間合計</div>
+                    <div class="flex items-baseline gap-1">
+                        <span id="statTotal" class="text-2xl sm:text-3xl font-bold text-emerald-600">0</span>
+                        <span class="text-sm font-bold text-warm-brown">g</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 積み上げ棒グラフ -->
+            <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-cream-200">
+                <h3 class="text-sm font-bold text-warm-brown mb-3 flex items-center gap-1.5">
+                    <span>📊</span> 1日あたりのごはん総量・内訳 (g)
+                </h3>
+                <div class="relative w-full h-72 sm:h-80">
+                    <canvas id="foodChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 下部タブナビゲーション -->
+    <nav class="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-cream-200 px-4 py-2 pb-safe shadow-[0_-4px_12px_rgba(0,0,0,0.03)]">
+        <div class="max-w-md mx-auto grid grid-cols-2 gap-3">
+            <button id="navRecordBtn" class="flex flex-col items-center justify-center py-2 rounded-2xl bg-amber-50 text-amber-700 font-bold transition">
+                <span class="text-xl leading-none mb-1">📝</span>
+                <span class="text-xs">記録する</span>
+            </button>
+            <button id="navGraphBtn" class="flex flex-col items-center justify-center py-2 rounded-2xl text-warm-muted hover:bg-cream-50 font-bold transition">
+                <span class="text-xl leading-none mb-1">📊</span>
+                <span class="text-xs">グラフ</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- 設定・データ管理モーダル -->
+    <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-xl space-y-5 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between">
+                <h2 class="text-lg font-bold text-warm-brown flex items-center gap-2">
+                    <span>⚙️</span> 設定・データ管理
+                </h2>
+                <button id="closeSettingsBtn" class="p-2 rounded-full bg-cream-100 hover:bg-cream-200 text-warm-brown">
+                    ✕
+                </button>
+            </div>
+            
+            <!-- スプレッドシート連携設定 -->
+            <div class="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
+                        <span>☁️</span> Googleスプレッドシート連携
+                    </span>
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-200/70 text-emerald-900">有効</span>
+                </div>
+                <p class="text-[11px] text-emerald-800/90 leading-relaxed">
+                    記録は夫婦共同のスプレッドシートに自動保存・同期されます。
+                </p>
+                <div class="space-y-1.5">
+                    <label class="block text-[11px] font-bold text-emerald-900">ウェブアプリURL</label>
+                    <input type="url" id="gasUrlInput" class="w-full bg-white border border-emerald-200 rounded-xl px-2.5 py-2 text-[11px] text-warm-brown focus:outline-none focus:ring-2 focus:ring-emerald-300" placeholder="https://script.google.com/macros/s/.../exec">
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button id="saveGasUrlBtn" class="py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition active:scale-95">
+                        URLを保存して同期
+                    </button>
+                    <button id="resetGasUrlBtn" class="py-2 px-3 rounded-xl bg-white hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-bold text-xs transition active:scale-95">
+                        初期URLに戻す
+                    </button>
+                </div>
+                <div class="pt-1 border-t border-emerald-200/70 flex items-center justify-between gap-2">
+                    <span class="text-[10px] text-emerald-800/80">※同期できない時は公開設定「全員」を確認</span>
+                    <a id="testGasUrlLink" href="#" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-emerald-700 underline whitespace-nowrap">
+                        URLを確認↗
+                    </a>
+                </div>
+            </div>
+
+            <div class="space-y-2.5">
+                <button id="loadSampleBtn" class="w-full py-3 px-4 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-bold text-sm flex items-center justify-center gap-2 transition active:scale-95">
+                    <span>✨</span> 過去10日分のサンプルデータを投入
+                </button>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button id="exportJsonBtn" class="py-3 px-3 rounded-2xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95">
+                        <span>📤</span> JSON書き出し
+                    </button>
+                    <button id="importJsonBtn" class="py-3 px-3 rounded-2xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-900 font-bold text-xs flex items-center justify-center gap-1.5 transition active:scale-95">
+                        <span>📥</span> JSON読み込み
+                    </button>
+                    <input type="file" id="importJsonFile" accept="application/json,.json" class="hidden">
+                </div>
+                
+                <button id="clearAllBtn" class="w-full py-3 px-4 rounded-2xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-bold text-sm flex items-center justify-center gap-2 transition active:scale-95">
+                    <span>🗑️</span> すべての記録を消去する
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 汎用確認モーダル（alert/confirmの代替） -->
+    <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+        <div class="bg-white rounded-3xl max-w-xs w-full p-6 shadow-xl space-y-4 text-center">
+            <div id="confirmIcon" class="text-3xl">⚠️</div>
+            <h3 id="confirmTitle" class="text-base font-bold text-warm-brown">確認</h3>
+            <p id="confirmMessage" class="text-sm text-warm-muted leading-relaxed"></p>
+            <div class="grid grid-cols-2 gap-3 pt-2">
+                <button id="confirmCancelBtn" class="py-2.5 rounded-2xl bg-cream-100 hover:bg-cream-200 text-warm-brown font-bold text-sm transition">
+                    キャンセル
+                </button>
+                <button id="confirmOkBtn" class="py-2.5 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white font-bold text-sm transition">
+                    実行する
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- トースト通知 -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 bg-warm-brown text-white text-sm font-bold px-5 py-3 rounded-full shadow-lg opacity-0 pointer-events-none transition-all duration-300 translate-y-2 whitespace-nowrap">
+        保存しました！
+    </div>
+
+    <script>
+        /**
+         * エルちゃんの健康管理アプリ - メインスクリプト（Googleスプレッドシート自動同期対応）
+         */
+        const STORAGE_KEY = 'eru_health_records_v1';
+        const GAS_URL_STORAGE_KEY = 'eru_health_gas_url_v1';
+        const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxgqupbwjL7fJ1oQ-3Fo5ezEXucvRYu3AxEI1laMM26S6jF9JDf3EYl5ouAEChgRy-6Ug/exec';
+
+        // アプリ状態管理
+        const state = {
+            records: [],
+            gasUrl: DEFAULT_GAS_URL,
+            isSyncing: false,
+            selectedDate: getTodayStr(),
+            activeTab: 'record', // 'record' | 'graph'
+            activeFormTab: 'food', // 'food' | 'poop' | 'walk' | 'snack'
+            poopSize: '大',
+            poopCond: '良',
+            graphMode: 'week', // 'week' | 'month'
+            graphRefDate: new Date(), // グラフの基準日
+            chartInstance: null
+        };
+
+        // ユーティリティ：日付フォーマット (YYYY-MM-DD)
+        function formatDateStr(date) {
+            const y = date.getFullYear();
+            const m = String(date.getMonth() + 1).padStart(2, '0');
+            const d = String(date.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function getTodayStr() {
+            return formatDateStr(new Date());
+        }
+
+        function getCurrentTimeStr() {
+            const now = new Date();
+            return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+        }
+
+        // 曜日付き日本語日付
+        function formatDisplayDate(dateStr) {
+            const [y, m, d] = dateStr.split('-').map(Number);
+            const dt = new Date(y, m - 1, d);
+            const days = ['日', '月', '火', '水', '木', '金', '土'];
+            return `${m}月${d}日(${days[dt.getDay()]})`;
+        }
+
+        // ==================== ローカルキャッシュ & GASクラウド同期 ====================
+        function loadGasUrl() {
+            try {
+                const saved = localStorage.getItem(GAS_URL_STORAGE_KEY);
+                state.gasUrl = (saved && saved.trim()) ? saved.trim() : DEFAULT_GAS_URL;
+            } catch (e) {
+                state.gasUrl = DEFAULT_GAS_URL;
+            }
+        }
+
+        function loadLocalRecords() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                state.records = raw ? JSON.parse(raw) : [];
+            } catch (e) {
+                console.error('ローカル読み込みエラー:', e);
+                state.records = [];
+            }
+        }
+
+        function saveLocalRecords() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state.records));
+            } catch (e) {
+                console.error('ローカル保存エラー:', e);
+            }
+        }
+
+        // 同期ステータス表示の更新
+        function setSyncStatus(status, text) {
+            const dot = document.getElementById('syncStatusDot');
+            const label = document.getElementById('syncStatusText');
+            const icon = document.getElementById('manualSyncIcon');
+            if (!dot || !label) return;
+
+            label.textContent = text;
+            if (status === 'syncing') {
+                dot.className = 'inline-block w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+                if (icon) icon.classList.add('sync-spinning');
+            } else if (status === 'ok') {
+                dot.className = 'inline-block w-2 h-2 rounded-full bg-emerald-500';
+                if (icon) icon.classList.remove('sync-spinning');
+            } else if (status === 'error') {
+                dot.className = 'inline-block w-2 h-2 rounded-full bg-rose-500';
+                if (icon) icon.classList.remove('sync-spinning');
+            } else {
+                dot.className = 'inline-block w-2 h-2 rounded-full bg-warm-muted';
+                if (icon) icon.classList.remove('sync-spinning');
+            }
+        }
+
+        // スプレッドシートから最新データを取得（GET）
+        async function syncFromCloud(showFeedback = false) {
+            if (!state.gasUrl || state.isSyncing) return;
+            state.isSyncing = true;
+            setSyncStatus('syncing', 'スプレッドシートと同期中...');
+
+            try {
+                const separator = state.gasUrl.includes('?') ? '&' : '?';
+                const url = `${state.gasUrl}${separator}t=${Date.now()}`;
+                const res = await fetch(url, {
+                    method: 'GET',
+                    mode: 'cors',
+                    credentials: 'omit',
+                    cache: 'no-store',
+                    redirect: 'follow'
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+
+                if (data.status === 'ok' && Array.isArray(data.records)) {
+                    state.records = data.records;
+                    saveLocalRecords();
+                    renderRecordView();
+                    if (state.activeTab === 'graph') renderGraphView();
+                    setSyncStatus('ok', `共有シート同期済み (${getCurrentTimeStr()})`);
+                    if (showFeedback) showToast('最新データを読み込みました！☁️');
+                } else {
+                    throw new Error(data.message || 'データ形式エラー');
+                }
+            } catch (err) {
+                // プレビュー環境(blob:)の通信制限やGASの公開設定未完了時のフォールバック
+                const isPreviewEnv = window.location.protocol === 'blob:' || window.location.hostname.includes('usercontent.goog');
+                console.warn('クラウド同期をスキップしました（ローカル保存で動作中）:', err.message || err);
+                if (isPreviewEnv) {
+                    setSyncStatus('offline', 'ローカル保存中（プレビュー環境は外部同期制限あり）');
+                    if (showFeedback) showToast('プレビュー環境では外部同期が制限されます。公開URLでお試しください');
+                } else {
+                    setSyncStatus('error', '同期失敗（GASの公開設定「全員」を確認）');
+                    if (showFeedback) showToast('接続できませんでした。設定(⚙️)の「URLを確認↗」をお試しください');
+                }
+            } finally {
+                state.isSyncing = false;
+            }
+        }
+
+        // スプレッドシートへ変更を送信（POST）
+        // ※GASのCORS制限を回避するため Content-Type: text/plain;charset=utf-8 を使用
+        async function postToCloud(payload) {
+            if (!state.gasUrl) return false;
+            setSyncStatus('syncing', 'スプレッドシートへ保存中...');
+            try {
+                const res = await fetch(state.gasUrl, {
+                    method: 'POST',
+                    mode: 'cors',
+                    credentials: 'omit',
+                    cache: 'no-store',
+                    redirect: 'follow',
+                    headers: {
+                        'Content-Type': 'text/plain;charset=utf-8'
+                    },
+                    body: JSON.stringify(payload)
+                });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                if (data.status === 'ok') {
+                    setSyncStatus('ok', `共有シート保存済み (${getCurrentTimeStr()})`);
+                    return true;
+                } else {
+                    throw new Error(data.message || '保存エラー');
+                }
+            } catch (err) {
+                const isPreviewEnv = window.location.protocol === 'blob:' || window.location.hostname.includes('usercontent.goog');
+                console.warn('クラウド送信をスキップしました（ローカルに保存済み）:', err.message || err);
+                if (isPreviewEnv) {
+                    setSyncStatus('offline', 'ローカル保存済み（公開URLでシート同期されます）');
+                } else {
+                    setSyncStatus('error', 'クラウド保存失敗（端末内には保存済み）');
+                    showToast('⚠️ シート送信に失敗（端末内には保存しました）');
+                }
+                return false;
+            }
+        }
+
+        // トースト通知
+        let toastTimer = null;
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            el.textContent = msg;
+            el.classList.remove('opacity-0', 'translate-y-2');
+            el.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                el.classList.remove('opacity-100', 'translate-y-0');
+                el.classList.add('opacity-0', 'translate-y-2');
+            }, 2400);
+        }
+
+        // カスタム確認モーダル
+        function showConfirm({ title, message, okText = '実行する', okClass = 'bg-rose-500 hover:bg-rose-600', icon = '⚠️' }) {
+            return new Promise((resolve) => {
+                const modal = document.getElementById('confirmModal');
+                document.getElementById('confirmIcon').textContent = icon;
+                document.getElementById('confirmTitle').textContent = title;
+                document.getElementById('confirmMessage').textContent = message;
+                const okBtn = document.getElementById('confirmOkBtn');
+                const cancelBtn = document.getElementById('confirmCancelBtn');
+                
+                okBtn.textContent = okText;
+                okBtn.className = `py-2.5 rounded-2xl text-white font-bold text-sm transition ${okClass}`;
+                
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+
+                const cleanup = (result) => {
+                    modal.classList.add('hidden');
+                    modal.classList.remove('flex');
+                    okBtn.onclick = null;
+                    cancelBtn.onclick = null;
+                    resolve(result);
+                };
+
+                okBtn.onclick = () => cleanup(true);
+                cancelBtn.onclick = () => cleanup(false);
+            });
+        }
+
+        // フォームの時刻を現在時刻にリセット
+        function resetFormTimes() {
+            const now = getCurrentTimeStr();
+            document.getElementById('food-time').value = now;
+            document.getElementById('poop-time').value = now;
+            document.getElementById('walk-time').value = now;
+            document.getElementById('snack-time').value = now;
+        }
+
+        // ごはん入力中のリアルタイム合計更新
+        function updateFoodFormTotal() {
+            const veg = Number(document.getElementById('food-veg').value) || 0;
+            const can = Number(document.getElementById('food-can').value) || 0;
+            const potato = Number(document.getElementById('food-potato').value) || 0;
+            const fish = Number(document.getElementById('food-fish').value) || 0;
+            const other = Number(document.getElementById('food-other').value) || 0;
+            document.getElementById('food-form-total').textContent = veg + can + potato + fish + other;
+        }
+
+        // ==================== 画面描画：記録タブ ====================
+        function renderRecordView() {
+            document.getElementById('datePicker').value = state.selectedDate;
+            document.getElementById('summaryDateLabel').textContent = formatDisplayDate(state.selectedDate);
+
+            // 選択日のレコードを抽出・時間順ソート
+            const dayRecords = state.records
+                .filter(r => r.date === state.selectedDate)
+                .sort((a, b) => a.time.localeCompare(b.time));
+
+            // ごはんサマリー計算
+            let totals = { veg: 0, can: 0, potato: 0, fish: 0, other: 0 };
+            dayRecords.forEach(r => {
+                if (r.type === 'food') {
+                    totals.veg += Number(r.veg) || 0;
+                    totals.can += Number(r.can) || 0;
+                    totals.potato += Number(r.potato) || 0;
+                    totals.fish += Number(r.fish) || 0;
+                    totals.other += Number(r.other) || 0;
+                }
+            });
+            const grandTotal = totals.veg + totals.can + totals.potato + totals.fish + totals.other;
+
+            document.getElementById('dailyTotalFood').textContent = grandTotal;
+            document.getElementById('sum-veg').textContent = totals.veg;
+            document.getElementById('sum-can').textContent = totals.can;
+            document.getElementById('sum-potato').textContent = totals.potato;
+            document.getElementById('sum-fish').textContent = totals.fish;
+            document.getElementById('sum-other').textContent = totals.other;
+
+            // タイムライン描画
+            document.getElementById('timelineCount').textContent = `${dayRecords.length}件`;
+            const listEl = document.getElementById('timelineList');
+            listEl.innerHTML = '';
+
+            if (dayRecords.length === 0) {
+                listEl.innerHTML = `
+                    <div class="bg-white/60 border border-dashed border-cream-200 rounded-3xl p-8 text-center space-y-2">
+                        <div class="text-3xl">🐾</div>
+                        <p class="text-sm font-bold text-warm-muted">この日の記録はまだありません</p>
+                        <p class="text-xs text-warm-muted/80">上のフォームからごはんや散歩を記録しましょう</p>
+                    </div>
+                `;
+                return;
+            }
+
+            dayRecords.forEach(rec => {
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-3xl p-4 shadow-sm border border-cream-200 flex items-start gap-3.5 transition hover:shadow-md';
+
+                let badgeHtml = '';
+                let contentHtml = '';
+
+                if (rec.type === 'food') {
+                    const sum = (rec.veg||0) + (rec.can||0) + (rec.potato||0) + (rec.fish||0) + (rec.other||0);
+                    badgeHtml = `<div class="w-11 h-11 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center text-xl shrink-0">🍽️</div>`;
+                    
+                    const parts = [];
+                    if (rec.veg > 0) parts.push(`<span class="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700">野菜 ${rec.veg}g</span>`);
+                    if (rec.can > 0) parts.push(`<span class="px-2 py-0.5 rounded-lg bg-orange-50 text-orange-700">缶詰 ${rec.can}g</span>`);
+                    if (rec.potato > 0) parts.push(`<span class="px-2 py-0.5 rounded-lg bg-amber-50 text-amber-700">芋 ${rec.potato}g</span>`);
+                    if (rec.fish > 0) parts.push(`<span class="px-2 py-0.5 rounded-lg bg-sky-50 text-sky-700">魚 ${rec.fish}g</span>`);
+                    if (rec.other > 0) parts.push(`<span class="px-2 py-0.5 rounded-lg bg-purple-50 text-purple-700">その他 ${rec.other}g</span>`);
+
+                    contentHtml = `
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="text-xs font-bold text-warm-muted bg-cream-100 px-2 py-0.5 rounded-lg">${escapeHtml(rec.time)}</span>
+                            <span class="text-sm font-bold text-warm-brown">ごはん</span>
+                            <span class="text-sm font-bold text-amber-600 ml-auto">${sum}g</span>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 text-xs font-bold mt-1.5">
+                            ${parts.length ? parts.join('') : '<span class="text-warm-muted">0g</span>'}
+                        </div>
+                    `;
+                } else if (rec.type === 'poop') {
+                    badgeHtml = `<div class="w-11 h-11 rounded-2xl bg-amber-900/10 text-amber-900 flex items-center justify-center text-xl shrink-0">💩</div>`;
+                    const condColor = rec.condition === '良' ? 'bg-emerald-100 text-emerald-800' : 'bg-sky-100 text-sky-800';
+                    const memoHtml = rec.memo
+                        ? `<p class="text-xs text-warm-brown/85 whitespace-pre-wrap leading-relaxed mt-1.5">${escapeHtml(rec.memo)}</p>`
+                        : '';
+                    contentHtml = `
+                        <div class="flex items-center gap-2 mb-1.5">
+                            <span class="text-xs font-bold text-warm-muted bg-cream-100 px-2 py-0.5 rounded-lg">${escapeHtml(rec.time)}</span>
+                            <span class="text-sm font-bold text-warm-brown">うんち</span>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs font-bold">
+                            <span class="px-2.5 py-1 rounded-xl bg-amber-50 text-amber-900 border border-amber-200">量：${escapeHtml(rec.size)}</span>
+                            <span class="px-2.5 py-1 rounded-xl ${condColor}">状態：${escapeHtml(rec.condition)}</span>
+                        </div>
+                        ${memoHtml}
+                    `;
+                } else if (rec.type === 'walk') {
+                    badgeHtml = `<div class="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl shrink-0">🐾</div>`;
+                    const memoHtml = rec.memo
+                        ? `<p class="text-xs text-warm-brown/85 whitespace-pre-wrap leading-relaxed mt-1">${escapeHtml(rec.memo)}</p>`
+                        : `<p class="text-xs text-warm-muted mt-1">メモなし</p>`;
+                    contentHtml = `
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="text-xs font-bold text-warm-muted bg-cream-100 px-2 py-0.5 rounded-lg">${escapeHtml(rec.time)}</span>
+                            <span class="text-sm font-bold text-warm-brown">散歩</span>
+                        </div>
+                        ${memoHtml}
+                    `;
+                } else if (rec.type === 'snack') {
+                    badgeHtml = `<div class="w-11 h-11 rounded-2xl bg-pink-100 text-pink-700 flex items-center justify-center text-xl shrink-0">🦴</div>`;
+                    const memoHtml = rec.memo
+                        ? `<p class="text-xs text-warm-brown/85 whitespace-pre-wrap leading-relaxed mt-1">${escapeHtml(rec.memo)}</p>`
+                        : `<p class="text-xs text-warm-muted mt-1">メモなし</p>`;
+                    contentHtml = `
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="text-xs font-bold text-warm-muted bg-cream-100 px-2 py-0.5 rounded-lg">${escapeHtml(rec.time)}</span>
+                            <span class="text-sm font-bold text-warm-brown">おやつ</span>
+                        </div>
+                        ${memoHtml}
+                    `;
+                }
+
+                card.innerHTML = `
+                    ${badgeHtml}
+                    <div class="flex-1 min-w-0">
+                        ${contentHtml}
+                    </div>
+                    <button type="button" class="delete-rec-btn p-2 rounded-xl text-warm-muted/60 hover:text-rose-500 hover:bg-rose-50 transition shrink-0" aria-label="削除">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                    </button>
+                `;
+
+                card.querySelector('.delete-rec-btn').addEventListener('click', () => deleteRecord(rec.id));
+                listEl.appendChild(card);
+            });
+        }
+
+        // XSS対策用HTMLエスケープ
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        // レコード追加（ローカル即反映＋スプレッドシート送信）
+        function addRecord(record, toastMessage) {
+            state.records.push(record);
+            saveLocalRecords();
+            renderRecordView();
+            if (state.activeTab === 'graph') renderGraphView();
+            showToast(toastMessage);
+            postToCloud({ action: 'add', record });
+        }
+
+        // レコード削除（ローカル即反映＋スプレッドシート送信）
+        async function deleteRecord(id) {
+            const ok = await showConfirm({
+                title: 'この記録を削除しますか？',
+                message: '共有スプレッドシートからも削除され、元に戻せません。',
+                okText: '削除する',
+                icon: '🗑️'
+            });
+            if (!ok) return;
+            state.records = state.records.filter(r => r.id !== id);
+            saveLocalRecords();
+            renderRecordView();
+            if (state.activeTab === 'graph') renderGraphView();
+            showToast('記録を削除しました');
+            postToCloud({ action: 'delete', id });
+        }
+
+        // ==================== 画面描画：グラフタブ ====================
+        function renderGraphView() {
+            const ref = new Date(state.graphRefDate.getFullYear(), state.graphRefDate.getMonth(), state.graphRefDate.getDate());
+            const dates = [];
+            let labelText = '';
+
+            if (state.graphMode === 'week') {
+                const start = new Date(ref);
+                start.setDate(ref.getDate() - 6);
+                for (let i = 0; i < 7; i++) {
+                    const d = new Date(start);
+                    d.setDate(start.getDate() + i);
+                    dates.push(d);
+                }
+                labelText = `${start.getMonth() + 1}/${start.getDate()} 〜 ${ref.getMonth() + 1}/${ref.getDate()}`;
+            } else {
+                const year = ref.getFullYear();
+                const month = ref.getMonth();
+                const lastDay = new Date(year, month + 1, 0).getDate();
+                for (let day = 1; day <= lastDay; day++) {
+                    dates.push(new Date(year, month, day));
+                }
+                labelText = `${year}年 ${month + 1}月`;
+            }
+
+            document.getElementById('periodLabel').textContent = labelText;
+
+            const labels = [];
+            const dataVeg = [];
+            const dataCan = [];
+            const dataPotato = [];
+            const dataFish = [];
+            const dataOther = [];
+
+            let periodTotal = 0;
+            let activeDays = 0;
+            const dayNames = ['日', '月', '火', '水', '木', '金', '土'];
+
+            dates.forEach(dt => {
+                const dateStr = formatDateStr(dt);
+                if (state.graphMode === 'week') {
+                    labels.push(`${dt.getMonth() + 1}/${dt.getDate()}(${dayNames[dt.getDay()]})`);
+                } else {
+                    labels.push(`${dt.getDate()}日`);
+                }
+
+                let v = 0, c = 0, p = 0, f = 0, o = 0;
+                state.records.forEach(r => {
+                    if (r.date === dateStr && r.type === 'food') {
+                        v += Number(r.veg) || 0;
+                        c += Number(r.can) || 0;
+                        p += Number(r.potato) || 0;
+                        f += Number(r.fish) || 0;
+                        o += Number(r.other) || 0;
+                    }
+                });
+
+                const daySum = v + c + p + f + o;
+                if (daySum > 0) {
+                    periodTotal += daySum;
+                    activeDays++;
+                }
+
+                dataVeg.push(v);
+                dataCan.push(c);
+                dataPotato.push(p);
+                dataFish.push(f);
+                dataOther.push(o);
+            });
+
+            document.getElementById('statTotal').textContent = periodTotal.toLocaleString();
+            document.getElementById('statAvg').textContent = activeDays > 0
+                ? Math.round(periodTotal / activeDays).toLocaleString()
+                : '0';
+
+            const ctx = document.getElementById('foodChart').getContext('2d');
+            if (state.chartInstance) {
+                state.chartInstance.destroy();
+            }
+
+            state.chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        { label: '野菜', data: dataVeg, backgroundColor: '#6EE7B7', borderRadius: 4 },
+                        { label: '缶詰', data: dataCan, backgroundColor: '#FDBA74', borderRadius: 4 },
+                        { label: '芋', data: dataPotato, backgroundColor: '#FCD34D', borderRadius: 4 },
+                        { label: '魚', data: dataFish, backgroundColor: '#7DD3FC', borderRadius: 4 },
+                        { label: 'その他', data: dataOther, backgroundColor: '#D8B4FE', borderRadius: 4 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                boxWidth: 12,
+                                padding: 12,
+                                font: { family: '"Zen Maru Gothic", sans-serif', size: 11, weight: 'bold' },
+                                color: '#5C4B3E'
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                footer: (items) => {
+                                    const sum = items.reduce((acc, item) => acc + (item.parsed.y || 0), 0);
+                                    return `合計: ${sum}g`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            stacked: true,
+                            grid: { display: false },
+                            ticks: {
+                                color: '#8C7A6B',
+                                font: { family: '"Zen Maru Gothic", sans-serif', size: 10 }
+                            }
+                        },
+                        y: {
+                            stacked: true,
+                            beginAtZero: true,
+                            grid: { color: '#F3ECE1' },
+                            ticks: {
+                                color: '#8C7A6B',
+                                callback: (v) => `${v}g`
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 過去10日分のサンプルデータ生成
+        function generateSampleData() {
+            const today = new Date();
+            const sample = [];
+            const walkMemos = [
+                '公園を25分お散歩。元気よく歩いた！',
+                '川沿いコースを30分。他のワンちゃんと挨拶できた',
+                '近所を20分ゆっくりお散歩。クンクン活動多め',
+                '広場までお散歩。ボールで少し遊んだ'
+            ];
+            const snackMemos = [
+                'ささみジャーキー 1本',
+                '歯磨きガム 1本',
+                '焼き芋のひとくちおやつ',
+                'ボーロ 5粒'
+            ];
+
+            for (let i = 0; i < 10; i++) {
+                const dt = new Date(today.getFullYear(), today.getMonth(), today.getDate() - i);
+                const dateStr = formatDateStr(dt);
+                const baseId = `${Date.now()}_${i}`;
+
+                sample.push({
+                    id: `${baseId}_f1`,
+                    date: dateStr,
+                    time: '08:00',
+                    type: 'food',
+                    veg: 30 + (i % 3) * 10,
+                    can: 50 + (i % 2) * 10,
+                    potato: 20 + (i % 4) * 5,
+                    fish: i % 2 === 0 ? 30 : 0,
+                    other: 10
+                });
+
+                sample.push({
+                    id: `${baseId}_f2`,
+                    date: dateStr,
+                    time: '18:30',
+                    type: 'food',
+                    veg: 35 + (i % 2) * 10,
+                    can: 45 + (i % 3) * 10,
+                    potato: 25,
+                    fish: i % 2 === 1 ? 35 : 15,
+                    other: i % 3 === 0 ? 15 : 0
+                });
+
+                sample.push({
+                    id: `${baseId}_p1`,
+                    date: dateStr,
+                    time: '09:15',
+                    type: 'poop',
+                    size: i % 4 === 0 ? '小' : '大',
+                    condition: i % 5 === 0 ? '軟' : '良',
+                    memo: i % 5 === 0 ? '少し柔らかめだった' : ''
+                });
+
+                sample.push({
+                    id: `${baseId}_w1`,
+                    date: dateStr,
+                    time: '16:30',
+                    type: 'walk',
+                    memo: walkMemos[i % walkMemos.length]
+                });
+
+                if (i % 2 === 0) {
+                    sample.push({
+                        id: `${baseId}_s1`,
+                        date: dateStr,
+                        time: '15:00',
+                        type: 'snack',
+                        memo: snackMemos[i % snackMemos.length]
+                    });
+                }
+            }
+            return sample;
+        }
+
+        // ==================== 音声入力（Web Speech API） ====================
+        const voiceState = {
+            recognition: null,
+            isRecording: false,
+            activeTarget: null // 'food' | 'poop' | 'walk' | 'snack'
+        };
+
+        const VOICE_BTN_DEFAULTS = {
+            food: {
+                baseClass: 'voice-btn w-full py-3 px-4 rounded-2xl bg-amber-50 hover:bg-amber-100 border-2 border-amber-200 text-amber-900 font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98]',
+                label: '音声で入力（例：「野菜30グラム 缶詰50グラム」）'
+            },
+            poop: {
+                baseClass: 'voice-btn w-full py-3 px-4 rounded-2xl bg-amber-50 hover:bg-amber-100 border-2 border-amber-200 text-amber-900 font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98]',
+                label: '音声で入力（例：「大きくて良いうんち」）'
+            },
+            walk: {
+                baseClass: 'voice-btn w-full py-3 px-4 rounded-2xl bg-emerald-50 hover:bg-emerald-100 border-2 border-emerald-200 text-emerald-900 font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98]',
+                label: '音声でメモを入力'
+            },
+            snack: {
+                baseClass: 'voice-btn w-full py-3 px-4 rounded-2xl bg-pink-50 hover:bg-pink-100 border-2 border-pink-200 text-pink-900 font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98]',
+                label: '音声でメモを入力'
+            }
+        };
+
+        // 全角数字・漢数字を半角数字に変換するヘルパー
+        function normalizeJapaneseNumbers(str) {
+            let s = str.replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0));
+            const kanjiDigits = { '〇': 0, '零': 0, '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
+            const kanjiUnits = { '十': 10, '百': 100, '千': 1000 };
+
+            s = s.replace(/[〇零一二三四五六七八九十百千]+/g, (match) => {
+                if (!/[十百千]/.test(match)) {
+                    return match.split('').map(c => kanjiDigits[c]).join('');
+                }
+                let total = 0;
+                let current = 0;
+                for (const ch of match) {
+                    if (ch in kanjiDigits) {
+                        current = kanjiDigits[ch];
+                    } else if (ch in kanjiUnits) {
+                        total += (current || 1) * kanjiUnits[ch];
+                        current = 0;
+                    }
+                }
+                return String(total + current);
+            });
+            return s;
+        }
+
+        // ごはん音声テキストから各食材のグラム数を抽出
+        function parseFoodSpeech(text) {
+            const normalized = normalizeJapaneseNumbers(text);
+            const result = {};
+            const pattern = /(野菜|やさい|缶詰|かんづめ|缶づめ|かんずめ|缶|さつまいも|サツマイモ|じゃがいも|ジャガイモ|お芋|おいも|芋|いも|イモ|お魚|おさかな|魚|さかな|サカナ|その他|そのた|ほか|他)[\s、,・のはがを:：]*([0-9]+)(?:\s*(?:g|G|ｇ|Ｇ|グラム|ぐらむ))?/g;
+
+            let m;
+            while ((m = pattern.exec(normalized)) !== null) {
+                const keyword = m[1];
+                const amount = parseInt(m[2], 10);
+                if (isNaN(amount)) continue;
+
+                if (/野菜|やさい/.test(keyword)) {
+                    result.veg = amount;
+                } else if (/缶/.test(keyword) || /かんづめ|かんずめ/.test(keyword)) {
+                    result.can = amount;
+                } else if (/芋|いも|イモ/.test(keyword)) {
+                    result.potato = amount;
+                } else if (/魚|さかな|サカナ/.test(keyword)) {
+                    result.fish = amount;
+                } else if (/その他|そのた|ほか|他/.test(keyword)) {
+                    result.other = amount;
+                }
+            }
+            return result;
+        }
+
+        // うんちの量・状態ボタンをプログラムから切り替えるヘルパー
+        function setPoopSize(size) {
+            state.poopSize = size;
+            document.querySelectorAll('.poop-size-btn').forEach(b => {
+                if (b.dataset.poopSize === size) {
+                    b.className = 'poop-size-btn py-3 rounded-2xl border-2 border-amber-400 bg-amber-50 text-amber-900 font-bold transition';
+                } else {
+                    b.className = 'poop-size-btn py-3 rounded-2xl border-2 border-cream-200 bg-white text-warm-muted font-bold transition';
+                }
+            });
+        }
+
+        function setPoopCond(cond) {
+            state.poopCond = cond;
+            document.querySelectorAll('.poop-cond-btn').forEach(b => {
+                if (b.dataset.poopCond === cond) {
+                    const activeStyle = cond === '良'
+                        ? 'border-emerald-400 bg-emerald-50 text-emerald-900'
+                        : 'border-sky-400 bg-sky-50 text-sky-900';
+                    b.className = `poop-cond-btn py-3 rounded-2xl border-2 font-bold transition ${activeStyle}`;
+                } else {
+                    b.className = 'poop-cond-btn py-3 rounded-2xl border-2 border-cream-200 bg-white text-warm-muted font-bold transition';
+                }
+            });
+        }
+
+        // うんち音声テキストから量・状態を自動判定
+        function parsePoopSpeech(text) {
+            const sizeLargeKeywords = ['大', 'おおきい', '大きい', 'おおきめ', '大きめ', '多め', '多い', 'たっぷり'];
+            const sizeSmallKeywords = ['小', 'ちいさい', '小さい', 'ちいさめ', '小さめ', '少なめ', '少ない', '少し', 'ちょっと'];
+            const condGoodKeywords = ['良', 'よい', '良い', 'いい', '普通', 'ふつう', '硬い', 'かたい', 'しっかり', '正常'];
+            const condSoftKeywords = ['軟', 'やわらかい', '柔らかい', 'やわらかめ', '柔らかめ', '軟便', 'なんべん', 'ゆるい', '緩い', '下痢', 'げり', 'べちゃ'];
+
+            let detectedSize = null;
+            let detectedCond = null;
+
+            if (sizeLargeKeywords.some(k => text.includes(k))) {
+                detectedSize = '大';
+            } else if (sizeSmallKeywords.some(k => text.includes(k))) {
+                detectedSize = '小';
+            }
+
+            if (condSoftKeywords.some(k => text.includes(k))) {
+                detectedCond = '軟';
+            } else if (condGoodKeywords.some(k => text.includes(k))) {
+                detectedCond = '良';
+            }
+
+            return { detectedSize, detectedCond };
+        }
+
+        function setVoiceStatusBox(target, type, htmlContent) {
+            const box = document.getElementById(`voice-status-${target}`);
+            if (!box) return;
+            if (!htmlContent) {
+                box.classList.add('hidden');
+                box.innerHTML = '';
+                return;
+            }
+            const styles = {
+                listening: 'bg-rose-50 border-rose-200 text-rose-800',
+                success: 'bg-emerald-50 border-emerald-200 text-emerald-900',
+                error: 'bg-amber-50 border-amber-300 text-amber-900'
+            };
+            box.className = `rounded-2xl p-3 text-xs leading-relaxed border ${styles[type] || styles.listening}`;
+            box.innerHTML = htmlContent;
+        }
+
+        function resetVoiceButtonUI(target) {
+            const btn = document.getElementById(`voice-btn-${target}`);
+            if (!btn || !VOICE_BTN_DEFAULTS[target]) return;
+            btn.className = VOICE_BTN_DEFAULTS[target].baseClass;
+            btn.innerHTML = `<span class="text-lg">🎤</span><span class="voice-btn-label">${VOICE_BTN_DEFAULTS[target].label}</span>`;
+        }
+
+        function stopVoiceInput() {
+            if (voiceState.recognition) {
+                try {
+                    voiceState.recognition.stop();
+                } catch (e) {}
+            }
+            if (voiceState.activeTarget) {
+                resetVoiceButtonUI(voiceState.activeTarget);
+            }
+            voiceState.isRecording = false;
+            voiceState.activeTarget = null;
+        }
+
+        function appendTextToTextarea(textareaId, text) {
+            const el = document.getElementById(textareaId);
+            if (!el || !text) return;
+            const current = el.value.trim();
+            el.value = current ? `${current} ${text}` : text;
+        }
+
+        function toggleVoiceInput(target) {
+            if (voiceState.isRecording && voiceState.activeTarget === target) {
+                stopVoiceInput();
+                return;
+            }
+            if (voiceState.isRecording) {
+                stopVoiceInput();
+            }
+
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                setVoiceStatusBox(
+                    target,
+                    'error',
+                    '<strong>お使いのブラウザは音声入力に対応していません。</strong><br>SafariやChrome（HTTPS環境）で開くか、iPhoneキーボード右下のマイクボタン🎤をご利用ください。'
+                );
+                return;
+            }
+
+            try {
+                const recognition = new SpeechRecognition();
+                recognition.lang = 'ja-JP';
+                recognition.interimResults = true;
+                recognition.continuous = false;
+
+                voiceState.recognition = recognition;
+                voiceState.isRecording = true;
+                voiceState.activeTarget = target;
+
+                const btn = document.getElementById(`voice-btn-${target}`);
+                btn.className = 'voice-btn voice-recording-active w-full py-3 px-4 rounded-2xl bg-rose-500 hover:bg-rose-600 border-2 border-rose-500 text-white font-bold text-sm flex items-center justify-center gap-2 transition active:scale-[0.98]';
+                btn.innerHTML = `<span class="text-lg animate-pulse">🔴</span><span>聞いています…（タップで停止）</span>`;
+
+                setVoiceStatusBox(
+                    target,
+                    'listening',
+                    `<div class="font-bold flex items-center gap-1.5"><span class="inline-block w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>聞いています… 話しかけてください</div><div id="interim-${target}" class="mt-1 text-warm-brown/80"></div>`
+                );
+
+                let finalTranscript = '';
+
+                recognition.onresult = (event) => {
+                    let interimTranscript = '';
+                    for (let i = event.resultIndex; i < event.results.length; i++) {
+                        const transcript = event.results[i][0].transcript;
+                        if (event.results[i].isFinal) {
+                            finalTranscript += transcript;
+                        } else {
+                            interimTranscript += transcript;
+                        }
+                    }
+                    const interimEl = document.getElementById(`interim-${target}`);
+                    if (interimEl) {
+                        interimEl.textContent = finalTranscript + interimTranscript;
+                    }
+                };
+
+                recognition.onerror = (event) => {
+                    let msg = '音声の認識中にエラーが発生しました。もう一度お試しください。';
+                    if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+                        msg = '<strong>マイクの使用が許可されていないか、プレビュー環境で制限されています。</strong><br>Safari/ChromeのHTTPS環境でマイク権限を許可してご利用いただくか、iPhoneキーボードのマイクボタン🎤をご利用ください。';
+                    } else if (event.error === 'no-speech') {
+                        msg = '音声が聞き取れませんでした。マイクに近づいてもう一度お試しください。';
+                    } else if (event.error === 'network') {
+                        msg = 'ネットワークエラーにより音声認識できませんでした。通信環境をご確認ください。';
+                    }
+                    setVoiceStatusBox(target, 'error', msg);
+                    resetVoiceButtonUI(target);
+                    voiceState.isRecording = false;
+                    voiceState.activeTarget = null;
+                };
+
+                recognition.onend = () => {
+                    const text = finalTranscript.trim();
+                    resetVoiceButtonUI(target);
+                    voiceState.isRecording = false;
+                    voiceState.activeTarget = null;
+
+                    if (!text) return;
+
+                    if (target === 'food') {
+                        const parsed = parseFoodSpeech(text);
+                        const labelMap = {
+                            veg: { id: 'food-veg', name: '野菜' },
+                            can: { id: 'food-can', name: '缶詰' },
+                            potato: { id: 'food-potato', name: '芋' },
+                            fish: { id: 'food-fish', name: '魚' },
+                            other: { id: 'food-other', name: 'その他' }
+                        };
+                        const applied = [];
+                        Object.keys(parsed).forEach(key => {
+                            const field = document.getElementById(labelMap[key].id);
+                            if (field) {
+                                field.value = parsed[key];
+                                applied.push(`${labelMap[key].name} ${parsed[key]}g`);
+                            }
+                        });
+                        updateFoodFormTotal();
+
+                        if (applied.length > 0) {
+                            setVoiceStatusBox(
+                                'food',
+                                'success',
+                                `認識結果：「${escapeHtml(text)}」<br>→ <strong>${applied.join(' / ')}</strong> を入力しました`
+                            );
+                            showToast('ごはんの量を入力しました！');
+                        } else {
+                            setVoiceStatusBox(
+                                'food',
+                                'error',
+                                `認識結果：「${escapeHtml(text)}」<br>食材と量（例：「野菜30グラム 缶詰50グラム」）が聞き取れませんでした。もう一度お試しください。`
+                            );
+                        }
+                    } else if (target === 'poop') {
+                        appendTextToTextarea('poop-memo', text);
+                        const { detectedSize, detectedCond } = parsePoopSpeech(text);
+                        const applied = [];
+                        if (detectedSize) {
+                            setPoopSize(detectedSize);
+                            applied.push(`量：${detectedSize}`);
+                        }
+                        if (detectedCond) {
+                            setPoopCond(detectedCond);
+                            applied.push(`状態：${detectedCond}`);
+                        }
+                        const feedback = applied.length > 0
+                            ? `認識結果：「${escapeHtml(text)}」<br>→ <strong>${applied.join(' / ')}</strong> を選択しました`
+                            : `認識結果：「${escapeHtml(text)}」をメモに入力しました（量・状態はボタンでご確認ください）`;
+                        setVoiceStatusBox('poop', 'success', feedback);
+                        showToast('音声を反映しました！');
+                    } else if (target === 'walk') {
+                        appendTextToTextarea('walk-memo', text);
+                        setVoiceStatusBox('walk', 'success', `認識結果：「${escapeHtml(text)}」をメモに入力しました`);
+                        showToast('散歩メモに入力しました！');
+                    } else if (target === 'snack') {
+                        appendTextToTextarea('snack-memo', text);
+                        setVoiceStatusBox('snack', 'success', `認識結果：「${escapeHtml(text)}」をメモに入力しました`);
+                        showToast('おやつメモに入力しました！');
+                    }
+                };
+
+                recognition.start();
+            } catch (err) {
+                setVoiceStatusBox(
+                    target,
+                    'error',
+                    '<strong>音声入力を開始できませんでした。</strong><br>Safari/ChromeのHTTPS環境で開くか、iPhoneキーボードのマイクボタン🎤をご利用ください。'
+                );
+                resetVoiceButtonUI(target);
+                voiceState.isRecording = false;
+                voiceState.activeTarget = null;
+            }
+        }
+
+        // ==================== イベントリスナー設定 ====================
+        function initEvents() {
+            // 手動同期ボタン
+            document.getElementById('manualSyncBtn').addEventListener('click', () => {
+                syncFromCloud(true);
+            });
+
+            // スマホでアプリ画面に戻ってきたときに自動で最新データを取得
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') {
+                    syncFromCloud(false);
+                }
+            });
+
+            // 日付操作
+            document.getElementById('datePicker').addEventListener('change', (e) => {
+                if (e.target.value) {
+                    state.selectedDate = e.target.value;
+                    renderRecordView();
+                }
+            });
+
+            document.getElementById('prevDayBtn').addEventListener('click', () => {
+                const [y, m, d] = state.selectedDate.split('-').map(Number);
+                const dt = new Date(y, m - 1, d - 1);
+                state.selectedDate = formatDateStr(dt);
+                renderRecordView();
+            });
+
+            document.getElementById('nextDayBtn').addEventListener('click', () => {
+                const [y, m, d] = state.selectedDate.split('-').map(Number);
+                const dt = new Date(y, m - 1, d + 1);
+                state.selectedDate = formatDateStr(dt);
+                renderRecordView();
+            });
+
+            document.getElementById('todayBtn').addEventListener('click', () => {
+                state.selectedDate = getTodayStr();
+                renderRecordView();
+            });
+
+            // 入力フォームタブ切り替え
+            document.querySelectorAll('.form-tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    stopVoiceInput();
+                    const target = btn.dataset.formTab;
+                    state.activeFormTab = target;
+
+                    document.querySelectorAll('.form-tab-btn').forEach(b => {
+                        b.classList.remove('bg-white', 'text-amber-700', 'shadow-sm');
+                        b.classList.add('text-warm-muted');
+                    });
+                    btn.classList.add('bg-white', 'text-amber-700', 'shadow-sm');
+                    btn.classList.remove('text-warm-muted');
+
+                    document.querySelectorAll('.record-form').forEach(f => f.classList.add('hidden'));
+                    document.getElementById(`form-${target}`).classList.remove('hidden');
+                    resetFormTimes();
+                });
+            });
+
+            // ごはん数値入力のリアルタイム合計
+            document.querySelectorAll('.food-input').forEach(input => {
+                input.addEventListener('input', updateFoodFormTotal);
+            });
+
+            // うんち選択ボタン
+            document.querySelectorAll('.poop-size-btn').forEach(btn => {
+                btn.addEventListener('click', () => setPoopSize(btn.dataset.poopSize));
+            });
+
+            document.querySelectorAll('.poop-cond-btn').forEach(btn => {
+                btn.addEventListener('click', () => setPoopCond(btn.dataset.poopCond));
+            });
+
+            // 音声入力ボタン
+            document.querySelectorAll('.voice-btn').forEach(btn => {
+                btn.addEventListener('click', () => toggleVoiceInput(btn.dataset.voiceTarget));
+            });
+
+            // 各フォーム送信
+            document.getElementById('form-food').addEventListener('submit', (e) => {
+                e.preventDefault();
+                stopVoiceInput();
+                const veg = Number(document.getElementById('food-veg').value) || 0;
+                const can = Number(document.getElementById('food-can').value) || 0;
+                const potato = Number(document.getElementById('food-potato').value) || 0;
+                const fish = Number(document.getElementById('food-fish').value) || 0;
+                const other = Number(document.getElementById('food-other').value) || 0;
+
+                if (veg + can + potato + fish + other <= 0) {
+                    showToast('ごはんの量（g）を入力してください');
+                    return;
+                }
+
+                const rec = {
+                    id: Date.now().toString() + Math.random().toString(36).slice(2, 6),
+                    date: state.selectedDate,
+                    time: document.getElementById('food-time').value || getCurrentTimeStr(),
+                    type: 'food',
+                    veg, can, potato, fish, other
+                };
+                e.target.reset();
+                setVoiceStatusBox('food', '', '');
+                resetFormTimes();
+                updateFoodFormTotal();
+                addRecord(rec, 'ごはんを記録しました！🍽️');
+            });
+
+            document.getElementById('form-poop').addEventListener('submit', (e) => {
+                e.preventDefault();
+                stopVoiceInput();
+                const rec = {
+                    id: Date.now().toString() + Math.random().toString(36).slice(2, 6),
+                    date: state.selectedDate,
+                    time: document.getElementById('poop-time').value || getCurrentTimeStr(),
+                    type: 'poop',
+                    size: state.poopSize,
+                    condition: state.poopCond,
+                    memo: document.getElementById('poop-memo').value.trim()
+                };
+                document.getElementById('poop-memo').value = '';
+                setVoiceStatusBox('poop', '', '');
+                resetFormTimes();
+                addRecord(rec, 'うんちを記録しました！💩');
+            });
+
+            document.getElementById('form-walk').addEventListener('submit', (e) => {
+                e.preventDefault();
+                stopVoiceInput();
+                const rec = {
+                    id: Date.now().toString() + Math.random().toString(36).slice(2, 6),
+                    date: state.selectedDate,
+                    time: document.getElementById('walk-time').value || getCurrentTimeStr(),
+                    type: 'walk',
+                    memo: document.getElementById('walk-memo').value.trim()
+                };
+                document.getElementById('walk-memo').value = '';
+                setVoiceStatusBox('walk', '', '');
+                resetFormTimes();
+                addRecord(rec, '散歩を記録しました！🐾');
+            });
+
+            document.getElementById('form-snack').addEventListener('submit', (e) => {
+                e.preventDefault();
+                stopVoiceInput();
+                const rec = {
+                    id: Date.now().toString() + Math.random().toString(36).slice(2, 6),
+                    date: state.selectedDate,
+                    time: document.getElementById('snack-time').value || getCurrentTimeStr(),
+                    type: 'snack',
+                    memo: document.getElementById('snack-memo').value.trim()
+                };
+                document.getElementById('snack-memo').value = '';
+                setVoiceStatusBox('snack', '', '');
+                resetFormTimes();
+                addRecord(rec, 'おやつを記録しました！🦴');
+            });
+
+            // 下部ナビゲーション切り替え
+            const navRecordBtn = document.getElementById('navRecordBtn');
+            const navGraphBtn = document.getElementById('navGraphBtn');
+            const viewRecord = document.getElementById('view-record');
+            const viewGraph = document.getElementById('view-graph');
+
+            navRecordBtn.addEventListener('click', () => {
+                state.activeTab = 'record';
+                viewRecord.classList.remove('hidden');
+                viewGraph.classList.add('hidden');
+                navRecordBtn.className = 'flex flex-col items-center justify-center py-2 rounded-2xl bg-amber-50 text-amber-700 font-bold transition';
+                navGraphBtn.className = 'flex flex-col items-center justify-center py-2 rounded-2xl text-warm-muted hover:bg-cream-50 font-bold transition';
+                renderRecordView();
+            });
+
+            navGraphBtn.addEventListener('click', () => {
+                state.activeTab = 'graph';
+                viewRecord.classList.add('hidden');
+                viewGraph.classList.remove('hidden');
+                navGraphBtn.className = 'flex flex-col items-center justify-center py-2 rounded-2xl bg-amber-50 text-amber-700 font-bold transition';
+                navRecordBtn.className = 'flex flex-col items-center justify-center py-2 rounded-2xl text-warm-muted hover:bg-cream-50 font-bold transition';
+                renderGraphView();
+            });
+
+            // グラフの週別 / 月別 切り替え
+            const btnWeek = document.getElementById('graphModeWeek');
+            const btnMonth = document.getElementById('graphModeMonth');
+
+            btnWeek.addEventListener('click', () => {
+                state.graphMode = 'week';
+                btnWeek.className = 'py-2.5 rounded-2xl font-bold text-sm bg-white text-amber-700 shadow-sm transition';
+                btnMonth.className = 'py-2.5 rounded-2xl font-bold text-sm text-warm-muted hover:text-warm-brown transition';
+                renderGraphView();
+            });
+
+            btnMonth.addEventListener('click', () => {
+                state.graphMode = 'month';
+                btnMonth.className = 'py-2.5 rounded-2xl font-bold text-sm bg-white text-amber-700 shadow-sm transition';
+                btnWeek.className = 'py-2.5 rounded-2xl font-bold text-sm text-warm-muted hover:text-warm-brown transition';
+                renderGraphView();
+            });
+
+            // グラフ期間ナビゲーション
+            document.getElementById('prevPeriodBtn').addEventListener('click', () => {
+                if (state.graphMode === 'week') {
+                    state.graphRefDate.setDate(state.graphRefDate.getDate() - 7);
+                } else {
+                    state.graphRefDate.setMonth(state.graphRefDate.getMonth() - 1);
+                }
+                renderGraphView();
+            });
+
+            document.getElementById('nextPeriodBtn').addEventListener('click', () => {
+                if (state.graphMode === 'week') {
+                    state.graphRefDate.setDate(state.graphRefDate.getDate() + 7);
+                } else {
+                    state.graphRefDate.setMonth(state.graphRefDate.getMonth() + 1);
+                }
+                renderGraphView();
+            });
+
+            // 設定モーダル開閉
+            const settingsModal = document.getElementById('settingsModal');
+            document.getElementById('openSettingsBtn').addEventListener('click', () => {
+                document.getElementById('gasUrlInput').value = state.gasUrl;
+                document.getElementById('testGasUrlLink').href = state.gasUrl;
+                settingsModal.classList.remove('hidden');
+                settingsModal.classList.add('flex');
+            });
+
+            document.getElementById('closeSettingsBtn').addEventListener('click', () => {
+                settingsModal.classList.add('hidden');
+                settingsModal.classList.remove('flex');
+            });
+
+            settingsModal.addEventListener('click', (e) => {
+                if (e.target === settingsModal) {
+                    settingsModal.classList.add('hidden');
+                    settingsModal.classList.remove('flex');
+                }
+            });
+
+            // GAS URL保存
+            document.getElementById('saveGasUrlBtn').addEventListener('click', () => {
+                const inputVal = document.getElementById('gasUrlInput').value.trim();
+                if (!inputVal.startsWith('https://script.google.com/')) {
+                    showToast('有効なApps Script URLを入力してください');
+                    return;
+                }
+                state.gasUrl = inputVal;
+                localStorage.setItem(GAS_URL_STORAGE_KEY, inputVal);
+                settingsModal.classList.add('hidden');
+                settingsModal.classList.remove('flex');
+                syncFromCloud(true);
+            });
+
+            document.getElementById('resetGasUrlBtn').addEventListener('click', () => {
+                state.gasUrl = DEFAULT_GAS_URL;
+                localStorage.removeItem(GAS_URL_STORAGE_KEY);
+                document.getElementById('gasUrlInput').value = DEFAULT_GAS_URL;
+                showToast('初期URLに戻しました');
+                syncFromCloud(true);
+            });
+
+            // サンプルデータ投入
+            document.getElementById('loadSampleBtn').addEventListener('click', async () => {
+                settingsModal.classList.add('hidden');
+                settingsModal.classList.remove('flex');
+                const ok = await showConfirm({
+                    title: 'サンプルデータを投入しますか？',
+                    message: '過去10日分のサンプル記録を共有スプレッドシートに追加します。',
+                    okText: '投入する',
+                    okClass: 'bg-emerald-500 hover:bg-emerald-600',
+                    icon: '✨'
+                });
+                if (ok) {
+                    const samples = generateSampleData();
+                    state.records = [...state.records, ...samples];
+                    saveLocalRecords();
+                    renderRecordView();
+                    if (state.activeTab === 'graph') renderGraphView();
+                    showToast('サンプルデータを投入しました！');
+                    postToCloud({ action: 'bulkAdd', records: samples });
+                }
+            });
+
+            // JSONエクスポート
+            document.getElementById('exportJsonBtn').addEventListener('click', () => {
+                try {
+                    const dataStr = JSON.stringify(state.records, null, 2);
+                    const blob = new Blob([dataStr], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `eru_health_backup_${getTodayStr()}.json`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                    showToast('JSONファイルを書き出しました！');
+                } catch (e) {
+                    showToast('書き出しに失敗しました');
+                }
+            });
+
+            // JSONインポート
+            const importFileInput = document.getElementById('importJsonFile');
+            document.getElementById('importJsonBtn').addEventListener('click', () => {
+                importFileInput.value = '';
+                importFileInput.click();
+            });
+            importFileInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = async (ev) => {
+                    try {
+                        const imported = JSON.parse(ev.target.result);
+                        if (!Array.isArray(imported)) {
+                            showToast('無効なJSON形式です');
+                            return;
+                        }
+                        settingsModal.classList.add('hidden');
+                        settingsModal.classList.remove('flex');
+                        const ok = await showConfirm({
+                            title: 'データを読み込みますか？',
+                            message: `${imported.length}件の記録を共有スプレッドシートに追加します。`,
+                            okText: '読み込む',
+                            okClass: 'bg-sky-500 hover:bg-sky-600',
+                            icon: '📥'
+                        });
+                        if (ok) {
+                            const existingIds = new Set(state.records.map(r => r.id));
+                            const merged = imported.filter(r => r && r.date && r.type && !existingIds.has(r.id));
+                            state.records = [...state.records, ...merged];
+                            saveLocalRecords();
+                            renderRecordView();
+                            if (state.activeTab === 'graph') renderGraphView();
+                            showToast(`${merged.length}件の記録を読み込みました！`);
+                            if (merged.length > 0) {
+                                postToCloud({ action: 'bulkAdd', records: merged });
+                            }
+                        }
+                    } catch (err) {
+                        showToast('JSONの読み込みに失敗しました');
+                    }
+                };
+                reader.readAsText(file);
+            });
+
+            // 全データ消去
+            document.getElementById('clearAllBtn').addEventListener('click', async () => {
+                settingsModal.classList.add('hidden');
+                settingsModal.classList.remove('flex');
+                const ok = await showConfirm({
+                    title: 'すべての記録を消去しますか？',
+                    message: '共有スプレッドシートに保存されたエルちゃんの記録もすべて削除されます。',
+                    okText: 'すべて消去',
+                    icon: '🗑️'
+                });
+                if (ok) {
+                    state.records = [];
+                    saveLocalRecords();
+                    renderRecordView();
+                    if (state.activeTab === 'graph') renderGraphView();
+                    showToast('すべての記録を消去しました');
+                    postToCloud({ action: 'clear' });
+                }
+            });
+        }
+
+        // アプリ初期化
+        window.addEventListener('DOMContentLoaded', () => {
+            loadGasUrl();
+            loadLocalRecords();
+            resetFormTimes();
+            initEvents();
+            renderRecordView();
+            // 起動時にスプレッドシートから最新データを同期
+            syncFromCloud(false);
+        });
+    </script>
+</body>
+</html>
